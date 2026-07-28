@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>কফি খাতা — কফি শপ ম্যানেজমেন্ট</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☕</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ============ LOGIN (simple local PIN gate, optional) ============ -->
+<div class="login-wrap" id="loginScreen">
+  <div class="login-card">
+    <div class="brand"><div class="brand__mark">☕</div>
+      <div style="text-align:left"><div class="brand__name" style="color:var(--ink-900)">কফি খাতা</div>
+      <div class="brand__tag" style="color:var(--ink-400)">SHOP LEDGER</div></div>
+    </div>
+    <p>তোমার দোকানের ড্যাশবোর্ডে ঢুকতে শপের নাম দিয়ে শুরু করো</p>
+    <div class="field" style="text-align:left">
+      <label>দোকানের নাম</label>
+      <input type="text" id="shopNameInput" placeholder="যেমনঃ Anna's Coffee Corner">
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="App.startShop()">শুরু করুন →</button>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div class="app" id="appShell" style="display:none">
+
+  <button class="menu-toggle" onclick="App.toggleSidebar()">☰</button>
+  <div class="sidebar__backdrop" id="sidebarBackdrop" onclick="App.toggleSidebar()"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand__mark">☕</div>
+      <div>
+        <div class="brand__name" id="shopNameDisplay">কফি খাতা</div>
+        <div class="brand__tag">SHOP LEDGER</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav__item active" data-page="dashboard"><span class="ic">📊</span> ড্যাশবোর্ড</button>
+      <button class="nav__item" data-page="sales"><span class="ic">🧾</span> বিক্রয়</button>
+      <button class="nav__item" data-page="products"><span class="ic">☕</span> মেনু ও পণ্য</button>
+      <button class="nav__item" data-page="expenses"><span class="ic">💸</span> খরচ</button>
+      <button class="nav__item" data-page="reports"><span class="ic">📈</span> রিপোর্ট</button>
+      <button class="nav__item" data-page="settings"><span class="ic">⚙️</span> সেটিংস</button>
+    </nav>
+    <div class="sidebar__footer">
+      সব তথ্য নিরাপদে তোমার ব্রাউজারে সংরক্ষিত থাকে।<br>
+      © <span id="yearNow"></span> কফি খাতা
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- ================= DASHBOARD ================= -->
+    <section class="page active" id="page-dashboard">
+      <div class="page__head">
+        <div>
+          <h1 class="page__title">ড্যাশবোর্ড</h1>
+          <p class="page__sub" id="todayDateText"></p>
+        </div>
+        <button class="btn btn-primary" data-page="sales">➕ নতুন বিক্রয়</button>
+      </div>
+
+      <div class="grid grid-4" id="statCards"></div>
+
+      <div class="grid grid-2" style="margin-top:18px">
+        <div class="card">
+          <div class="section-title">📈 গত ৭ দিনের আয় বনাম খরচ</div>
+          <div class="chart-box"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="receipt" id="todayReceipt"></div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="section-title">🕒 সাম্প্রতিক লেনদেন</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>সময়</th><th>ধরন</th><th>বিবরণ</th><th style="text-align:right">পরিমাণ</th></tr></thead>
+            <tbody id="recentTxBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SALES ================= -->
+    <section class="page" id="page-sales">
+      <div class="page__head">
+        <div><h1 class="page__title">নতুন বিক্রয়</h1><p class="page__sub">পণ্য বেছে নিয়ে বিক্রয় সম্পন্ন করুন</p></div>
+        <button class="btn btn-outline" data-page="salesHistory">📜 বিক্রয়ের ইতিহাস</button>
+      </div>
+
+      <div class="sale-grid">
+        <div class="card">
+          <div class="section-title">পণ্য বাছাই করুন</div>
+          <div class="product-pick" id="salePickGrid"></div>
+        </div>
+        <div class="card" style="display:flex; flex-direction:column;">
+          <div class="section-title">🧺 কার্ট</div>
+          <div id="cartList" style="flex:1; min-height:80px;"></div>
+          <hr class="divider">
+          <div class="field">
+            <label>পেমেন্ট মাধ্যম</label>
+            <select id="paymentMethod">
+              <option value="নগদ">নগদ</option>
+              <option value="বিকাশ/নগদ (মোবাইল)">মোবাইল ব্যাংকিং</option>
+              <option value="কার্ড">কার্ড</option>
+            </select>
+          </div>
+          <div class="receipt__total"><span>মোট</span><span class="num" id="cartTotal">৳০</span></div>
+          <button class="btn btn-primary" style="width:100%; justify-content:center; margin-top:12px" onclick="App.completeSale()">✅ বিক্রয় সম্পন্ন করুন</button>
+          <button class="btn btn-outline" style="width:100%; justify-content:center; margin-top:8px" onclick="App.clearCart()">কার্ট খালি করুন</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SALES HISTORY ================= -->
+    <section class="page" id="page-salesHistory">
+      <div class="page__head">
+        <div><h1 class="page__title">বিক্রয়ের ইতিহাস</h1><p class="page__sub">সকল সম্পন্ন হওয়া বিক্রয়</p></div>
+        <button class="btn btn-primary" data-page="sales">➕ নতুন বিক্রয়</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>তারিখ</th><th>পণ্য</th><th>পেমেন্ট</th><th style="text-align:right">লাভ</th><th style="text-align:right">মোট</th><th></th></tr></thead>
+          <tbody id="salesHistoryBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= PRODUCTS ================= -->
+    <section class="page" id="page-products">
+      <div class="page__head">
+        <div><h1 class="page__title">মেনু ও পণ্য</h1><p class="page__sub">তোমার দোকানের কফি, খাবার ও অন্যান্য পণ্য পরিচালনা করো</p></div>
+        <button class="btn btn-primary" onclick="App.openProductModal()">➕ নতুন পণ্য</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>পণ্যের নাম</th><th>ক্যাটাগরি</th><th style="text-align:right">ক্রয়মূল্য</th><th style="text-align:right">বিক্রয়মূল্য</th><th style="text-align:right">স্টক</th><th></th></tr></thead>
+          <tbody id="productsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= EXPENSES ================= -->
+    <section class="page" id="page-expenses">
+      <div class="page__head">
+        <div><h1 class="page__title">খরচ</h1><p class="page__sub">দোকানের সকল খরচ যোগ করুন — ভাড়া, ইউটিলিটি, কাঁচামাল ইত্যাদি</p></div>
+        <button class="btn btn-primary" onclick="App.openExpenseModal()">➕ নতুন খরচ</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>তারিখ</th><th>ক্যাটাগরি</th><th>বিবরণ</th><th style="text-align:right">পরিমাণ</th><th></th></tr></thead>
+          <tbody id="expensesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= REPORTS ================= -->
+    <section class="page" id="page-reports">
+      <div class="page__head">
+        <div><h1 class="page__title">রিপোর্ট</h1><p class="page__sub">লাভ-ক্ষতির সম্পূর্ণ হিসাব</p></div>
+        <button class="btn btn-outline" onclick="App.exportCSV()">⬇️ CSV এক্সপোর্ট</button>
+      </div>
+
+      <div class="tabbar" id="reportTabs">
+        <button data-range="today" class="active">আজ</button>
+        <button data-range="week">এই সপ্তাহ</button>
+        <button data-range="month">এই মাস</button>
+        <button data-range="all">সর্বমোট</button>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="card">
+          <div class="card__label"><span class="stat-icon" style="background:var(--sage-100)">💰</span> মোট আয়</div>
+          <div class="card__value" id="repRevenue">৳০</div>
+        </div>
+        <div class="card">
+          <div class="card__label"><span class="stat-icon" style="background:var(--brick-100)">💸</span> মোট খরচ</div>
+          <div class="card__value" id="repExpense">৳০</div>
+        </div>
+        <div class="card">
+          <div class="card__label"><span class="stat-icon" style="background:var(--gold-100)">📈</span> নিট লাভ/ক্ষতি</div>
+          <div class="card__value" id="repProfit">৳০</div>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-top:16px">
+        <div class="card">
+          <div class="section-title">🥇 সর্বাধিক বিক্রিত পণ্য</div>
+          <div class="chart-box"><canvas id="topProductsChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-title">🧾 খরচের ভাগ (ক্যাটাগরি অনুযায়ী)</div>
+          <div class="chart-box"><canvas id="expenseSplitChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section class="page" id="page-settings">
+      <div class="page__head">
+        <div><h1 class="page__title">সেটিংস</h1><p class="page__sub">দোকানের তথ্য ও ডেটা ব্যবস্থাপনা</p></div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="section-title">🏪 দোকানের তথ্য</div>
+          <div class="field"><label>দোকানের নাম</label><input type="text" id="settingsShopName"></div>
+          <div class="field"><label>মুদ্রা প্রতীক</label>
+            <select id="settingsCurrency"><option value="৳">৳ টাকা</option><option value="$">$ ডলার</option><option value="₹">₹ রুপি</option></select>
+          </div>
+          <button class="btn btn-primary" onclick="App.saveSettings()">সংরক্ষণ করুন</button>
+        </div>
+        <div class="card">
+          <div class="section-title">🗄️ ডেটা ব্যবস্থাপনা</div>
+          <p class="helper">সব তথ্য শুধু তোমার এই ব্রাউজারে সংরক্ষিত থাকে। অন্য ডিভাইসে নিতে হলে ব্যাকআপ ডাউনলোড করে সেখানে ইম্পোর্ট করো।</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px">
+            <button class="btn btn-outline" onclick="App.backupData()">⬇️ ব্যাকআপ ডাউনলোড</button>
+            <button class="btn btn-outline" onclick="document.getElementById('restoreFile').click()">⬆️ ব্যাকআপ থেকে পুনরুদ্ধার</button>
+            <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="App.restoreData(event)">
+          </div>
+          <hr class="divider">
+          <button class="btn btn-danger" onclick="App.resetAllData()">🗑️ সব তথ্য মুছে ফেলুন</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============ PRODUCT MODAL ============ -->
+<div class="modal-backdrop" id="productModal">
+  <div class="modal">
+    <div class="modal__head"><h3 id="productModalTitle">নতুন পণ্য</h3><button class="close-x" onclick="App.closeModal('productModal')">✕</button></div>
+    <input type="hidden" id="productId">
+    <div class="field"><label>পণ্যের নাম *</label><input type="text" id="productName" placeholder="যেমনঃ ক্যাপুচিনো"></div>
+    <div class="field"><label>ক্যাটাগরি</label>
+      <select id="productCategory">
+        <option>কফি</option><option>চা</option><option>পেস্ট্রি ও বেকারি</option><option>খাবার</option><option>কোল্ড ড্রিংকস</option><option>অন্যান্য</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>ক্রয়মূল্য (৳) *</label><input type="number" id="productCost" min="0" step="0.01"></div>
+      <div class="field"><label>বিক্রয়মূল্য (৳) *</label><input type="number" id="productPrice" min="0" step="0.01"></div>
+    </div>
+    <div class="field"><label>স্টক পরিমাণ</label><input type="number" id="productStock" min="0" value="50"></div>
+    <div class="modal__actions">
+      <button class="btn btn-outline" onclick="App.closeModal('productModal')">বাতিল</button>
+      <button class="btn btn-primary" onclick="App.saveProduct()">সংরক্ষণ করুন</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ EXPENSE MODAL ============ -->
+<div class="modal-backdrop" id="expenseModal">
+  <div class="modal">
+    <div class="modal__head"><h3>নতুন খরচ</h3><button class="close-x" onclick="App.closeModal('expenseModal')">✕</button></div>
+    <div class="field"><label>তারিখ</label><input type="date" id="expenseDate"></div>
+    <div class="field"><label>ক্যাটাগরি</label>
+      <select id="expenseCategory">
+        <option>কাঁচামাল</option><option>ভাড়া</option><option>ইউটিলিটি বিল</option><option>বেতন</option><option>রক্ষণাবেক্ষণ</option><option>মার্কেটিং</option><option>অন্যান্য</option>
+      </select>
+    </div>
+    <div class="field"><label>পরিমাণ (৳) *</label><input type="number" id="expenseAmount" min="0" step="0.01"></div>
+    <div class="field"><label>বিবরণ</label><textarea id="expenseNote" rows="2" placeholder="ঐচ্ছিক নোট"></textarea></div>
+    <div class="modal__actions">
+      <button class="btn btn-outline" onclick="App.closeModal('expenseModal')">বাতিল</button>
+      <button class="btn btn-primary" onclick="App.saveExpense()">সংরক্ষণ করুন</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
